@@ -1,0 +1,108 @@
+{
+  "candidate_id": "cand_christopher_01",
+  "full_name": "Christopher Adegoke",
+  "email": "christopher.adegoke@example.com",
+  "location": "Osun State, Nigeria (Remote)",
+  "remote_only": true,
+  "target_roles": [
+    "Backend Engineer",
+    "Software Engineer",
+    "Full Stack Engineer",
+    "Java Backend Engineer",
+    "AI Engineer"
+  ],
+  "core_skills": [
+    "Java",
+    "Spring Boot",
+    "Python",
+    "FastAPI",
+    "Node.js",
+    "Express.js",
+    "PostgreSQL",
+    "REST API",
+    "LangGraph",
+    "LangChain",
+    "React",
+    "React Native",
+    "TypeScript",
+    "Docker"
+  ],
+  "secondary_skills": [
+    "Spring Cloud",
+    "Spring Security",
+    "Spring Data JPA",
+    "Hibernate",
+    "Microservices",
+    "JWT",
+    "WebSockets",
+    "CrewAI",
+    "Pydantic",
+    "Streamlit",
+    "n8n",
+    "RAG",
+    "FAISS",
+    "HuggingFace",
+    "JavaScript",
+    "HTML",
+    "CSS",
+    "Tailwind CSS",
+    "Expo",
+    "MySQL",
+    "MongoDB",
+    "Mongoose",
+    "Supabase",
+    "SQLite",
+    "Sequelize",
+    "Maven",
+    "Git",
+    "GitHub",
+    "GitLab",
+    "Postman",
+    "Render",
+    "Vercel",
+    "Jest",
+    "Supertest",
+    "unittest"
+  ],
+  "excluded_keywords": [
+    "unpaid",
+    "principal",
+    "staff engineer",
+    "director",
+    "vp"
+  ],
+  "min_match_score": 0.2,
+  "max_daily_jobs": 5,
+  "base_resume": {
+    "summary": "Backend-focused full-stack software engineer and Computer Science undergraduate skilled in designing scalable REST APIs, microservices, and agentic AI workflows using Java (Spring Boot), Python (FastAPI), Node.js, PostgreSQL, and React/React Native.",
+    "experience": [
+      {
+        "title": "Backend & AI Systems Engineer (Project Lead)",
+        "company": "CueApply Platform",
+        "period": "2025 - Present",
+        "bullets": [
+          "Architected a multi-service AI job application platform combining a Python/LangGraph stateful workflow engine with a Java Spring Boot and PostgreSQL REST backend.",
+          "Implemented human-in-the-loop approval checkpoints, automated job feed aggregation, and ATS keyword resume tailoring pipelines.",
+          "Built cross-platform client interfaces with React, React Native, and TypeScript for reviewing matched roles and generated PDF resumes."
+        ]
+      },
+      {
+        "title": "Full-Stack Software Developer",
+        "company": "Independent & Academic Engineering Projects",
+        "period": "2023 - Present",
+        "bullets": [
+          "Developed secure backend services using Spring Boot, Spring Security, JWT authentication, WebSockets, and Express.js backed by PostgreSQL, MySQL, and MongoDB.",
+          "Built Retrieval-Augmented Generation (RAG) and multi-agent pipelines using LangChain, CrewAI, Pydantic, FAISS, and HuggingFace embeddings.",
+          "Containerized applications with Docker and managed CI/CD workflows, automated testing (Jest, Supertest, unittest), and cloud deployments on Render and Vercel."
+        ]
+      }
+    ],
+    "education": [
+      {
+        "degree": "B.Sc. Computer Science (Part IV / 400 Level)",
+        "institution": "Obafemi Awolowo University (OAU), Ile-Ife, Osun State, Nigeria",
+        "year": "In Progress"
+      }
+    ]
+  }
+}
