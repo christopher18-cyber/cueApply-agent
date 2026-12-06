@@ -1,0 +1,24 @@
+# Web API & Validation
+fastapi
+uvicorn
+pydantic
+python-dotenv
+
+# LangGraph & NVIDIA NIM
+langgraph
+langchain-core
+langchain-nvidia-ai-endpoints
+
+# PostgreSQL Checkpointing (Windows-safe binary wheel)
+psycopg[binary,pool]
+langgraph-checkpoint-postgres
+
+# Job Fetching & HTML Parsing
+httpx
+feedparser
+beautifulsoup4
+
+# Resume Parsing & PDF Generation
+pypdf
+jinja2
+xhtml2pdf
