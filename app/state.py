@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 class ApplicationStatus(str, Enum):
     PENDING_REVIEW = "PENDING_REVIEW"
+    NEEDS_REVISION = "NEEDS_REVISION"
     APPROVED = "APPROVED"
     SUBMITTED = "SUBMITTED"
     REJECTED = "REJECTED"

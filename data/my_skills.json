@@ -69,7 +69,10 @@
     "principal",
     "staff engineer",
     "director",
-    "vp"
+    "vp",
+    "staff",
+    "senior",
+    "sr"
   ],
   "min_match_score": 0.2,
   "max_daily_jobs": 5,
