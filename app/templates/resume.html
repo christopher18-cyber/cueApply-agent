@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ profile.full_name }} - {{ app.job.title }}</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.5in 0.6in;
+    }
+
+    body {
+      font-family: Helvetica, Arial, sans-serif;
+      font-size: 9.5pt;
+      line-height: 1.38;
+      color: #1a1a1a;
+      margin: 0;
+      padding: 0;
+    }
+
+    .header {
+      text-align: center;
+      border-bottom: 1.5pt solid #1f2937;
+      padding-bottom: 8pt;
+      margin-bottom: 10pt;
+    }
+
+    .name {
+      font-size: 18pt;
+      font-weight: bold;
+      letter-spacing: 0.4pt;
+      color: #111827;
+      margin: 0 0 3pt 0;
+    }
+
+    .contact {
+      font-size: 9pt;
+      color: #374151;
+      margin: 0;
+    }
+
+    h2 {
+      font-size: 10pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.6pt;
+      color: #111827;
+      border-bottom: 0.75pt solid #9ca3af;
+      padding-bottom: 2pt;
+      margin: 10pt 0 5pt 0;
+    }
+
+    .summary {
+      margin: 0 0 6pt 0;
+      text-align: left;
+    }
+
+    .skills-line {
+      margin: 0 0 3pt 0;
+    }
+
+    .skills-label {
+      font-weight: bold;
+      color: #111827;
+    }
+
+    .exp-block {
+      margin-bottom: 7pt;
+    }
+
+    table.role-header {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 2pt 0;
+    }
+
+    table.role-header td {
+      padding: 0;
+      vertical-align: baseline;
+    }
+
+    .role-title {
+      font-weight: bold;
+      font-size: 9.8pt;
+      color: #111827;
+    }
+
+    .role-company {
+      font-weight: normal;
+      color: #374151;
+    }
+
+    .role-period {
+      text-align: right;
+      font-size: 9pt;
+      color: #4b5563;
+      white-space: nowrap;
+    }
+
+    ul.bullets {
+      margin: 2pt 0 0 0;
+      padding-left: 14pt;
+    }
+
+    ul.bullets li {
+      margin-bottom: 2.5pt;
+    }
+
+    table.edu-row {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 3pt;
+    }
+
+    table.edu-row td {
+      padding: 0;
+    }
+
+    .edu-degree {
+      font-weight: bold;
+      color: #111827;
+    }
+
+    .edu-year {
+      text-align: right;
+      font-size: 9pt;
+      color: #4b5563;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="name">{{ profile.full_name }}</div>
+    <div class="contact">
+      {{ profile.location }} &nbsp;|&nbsp; {{ profile.email }}
+    </div>
+  </div>
+
+  <h2>Professional Summary</h2>
+  <p class="summary">{{ app.tailored_summary }}</p>
+
+  <h2>Technical Skills</h2>
+  <p class="skills-line">
+    <span class="skills-label">Core Technologies:</span>
+    {{ merged_skills | join(", ") }}
+  </p>
+  {% if profile.secondary_skills %}
+  <p class="skills-line">
+    <span class="skills-label">Additional Tools &amp; Frameworks:</span>
+    {{ profile.secondary_skills | join(", ") }}
+  </p>
+  {% endif %}
+
+  <h2>Experience</h2>
+  {% for exp in app.tailored_experience %}
+  <div class="exp-block">
+    <table class="role-header">
+      <tr>
+        <td>
+          <span class="role-title">{{ exp.title }}</span>
+          <span class="role-company"> &mdash; {{ exp.company }}</span>
+        </td>
+        <td class="role-period">{{ exp.period }}</td>
+      </tr>
+    </table>
+    <ul class="bullets">
+      {% for bullet in exp.bullets %}
+      <li>{{ bullet }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+
+  {% if profile.base_resume.education %}
+  <h2>Education</h2>
+  {% for edu in profile.base_resume.education %}
+  <table class="edu-row">
+    <tr>
+      <td>
+        <span class="edu-degree">{{ edu.degree }}</span> &mdash; {{ edu.institution }}
+      </td>
+      <td class="edu-year">{{ edu.year }}</td>
+    </tr>
+  </table>
+  {% endfor %}
+  {% endif %}
+</body>
+</html>
