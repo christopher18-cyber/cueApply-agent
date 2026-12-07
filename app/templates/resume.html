@@ -6,114 +6,139 @@
   <style>
     @page {
       size: letter;
-      margin: 0.5in 0.6in;
+      margin: 0.34in 0.46in;
     }
 
     body {
       font-family: Helvetica, Arial, sans-serif;
-      font-size: 9.5pt;
-      line-height: 1.38;
-      color: #1a1a1a;
+      font-size: 8.5pt;
+      line-height: 1.3;
+      color: #1f2937;
       margin: 0;
       padding: 0;
     }
 
     .header {
-      text-align: center;
-      border-bottom: 1.5pt solid #1f2937;
-      padding-bottom: 8pt;
-      margin-bottom: 10pt;
+      border-bottom: 1.5pt solid #162b4d;
+      padding-bottom: 6pt;
+      margin-bottom: 7pt;
     }
 
     .name {
-      font-size: 18pt;
+      font-size: 19pt;
       font-weight: bold;
-      letter-spacing: 0.4pt;
+      text-transform: uppercase;
+      color: #162b4d;
+      margin: 0 0 2pt 0;
+    }
+
+    .headline {
+      font-size: 9.8pt;
+      font-weight: bold;
       color: #111827;
       margin: 0 0 3pt 0;
     }
 
-    .contact {
-      font-size: 9pt;
+    .contact-line {
+      font-size: 8.2pt;
       color: #374151;
-      margin: 0;
+      margin: 0 0 1.5pt 0;
+    }
+
+    .contact-line a {
+      color: #1d4ed8;
+      text-decoration: none;
     }
 
     h2 {
-      font-size: 10pt;
+      font-size: 9.3pt;
       font-weight: bold;
       text-transform: uppercase;
-      letter-spacing: 0.6pt;
-      color: #111827;
-      border-bottom: 0.75pt solid #9ca3af;
+      color: #1d4ed8;
+      border-bottom: 0.6pt solid #cbd5e1;
       padding-bottom: 2pt;
-      margin: 10pt 0 5pt 0;
+      margin: 7pt 0 4pt 0;
     }
 
     .summary {
-      margin: 0 0 6pt 0;
-      text-align: left;
+      margin: 0 0 2pt 0;
+      color: #1f2937;
     }
 
-    .skills-line {
-      margin: 0 0 3pt 0;
+    ul.skills-list {
+      margin: 0;
+      padding-left: 13pt;
     }
 
-    .skills-label {
+    ul.skills-list li {
+      margin-bottom: 1.6pt;
+    }
+
+    .skill-cat {
       font-weight: bold;
       color: #111827;
     }
 
-    .exp-block {
-      margin-bottom: 7pt;
+    .exp-block,
+    .project-block {
+      margin-bottom: 5.5pt;
     }
 
     table.role-header {
       width: 100%;
-      border-collapse: collapse;
-      margin: 0 0 2pt 0;
+      margin: 0 0 1.5pt 0;
     }
 
     table.role-header td {
       padding: 0;
-      vertical-align: baseline;
+      vertical-align: top;
     }
 
-    .role-title {
+    .role-title,
+    .project-title {
       font-weight: bold;
-      font-size: 9.8pt;
+      font-size: 9.1pt;
       color: #111827;
+      margin: 0;
     }
 
     .role-company {
-      font-weight: normal;
       color: #374151;
     }
 
     .role-period {
+      width: 24%;
       text-align: right;
-      font-size: 9pt;
+      font-size: 8.2pt;
       color: #4b5563;
-      white-space: nowrap;
+    }
+
+    .project-stack {
+      font-style: italic;
+      font-size: 8.2pt;
+      color: #2563eb;
+      margin: 0 0 1.5pt 0;
     }
 
     ul.bullets {
-      margin: 2pt 0 0 0;
-      padding-left: 14pt;
+      margin: 0;
+      padding-left: 13pt;
     }
 
     ul.bullets li {
-      margin-bottom: 2.5pt;
+      margin-bottom: 1.4pt;
     }
 
-    table.edu-row {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 3pt;
+    .education-line {
+      margin-top: 6pt;
+      font-size: 8.4pt;
+      color: #1f2937;
     }
 
-    table.edu-row td {
-      padding: 0;
+    .edu-label {
+      font-weight: bold;
+      text-transform: uppercase;
+      color: #1d4ed8;
     }
 
     .edu-degree {
@@ -121,44 +146,109 @@
       color: #111827;
     }
 
-    .edu-year {
-      text-align: right;
-      font-size: 9pt;
-      color: #4b5563;
+    body.compact {
+      font-size: 8pt;
+      line-height: 1.24;
+    }
+
+    body.compact .header {
+      padding-bottom: 4.5pt;
+      margin-bottom: 5pt;
+    }
+
+    body.compact .name {
+      font-size: 17pt;
+    }
+
+    body.compact .headline {
+      font-size: 9.2pt;
+    }
+
+    body.compact .contact-line {
+      font-size: 7.9pt;
+    }
+
+    body.compact h2 {
+      font-size: 8.8pt;
+      margin: 5pt 0 3pt 0;
+    }
+
+    body.compact ul.skills-list li {
+      margin-bottom: 1.2pt;
+    }
+
+    body.compact .exp-block,
+    body.compact .project-block {
+      margin-bottom: 4pt;
+    }
+
+    body.compact .role-title,
+    body.compact .project-title {
+      font-size: 8.6pt;
+    }
+
+    body.compact .project-stack {
+      font-size: 7.8pt;
+    }
+
+    body.compact ul.bullets li {
+      margin-bottom: 1pt;
+    }
+
+    body.compact .education-line {
+      margin-top: 4.5pt;
+      font-size: 8pt;
     }
   </style>
 </head>
-<body>
+<body class="{{ 'compact' if compact else '' }}">
   <div class="header">
     <div class="name">{{ profile.full_name }}</div>
-    <div class="contact">
-      {{ profile.location }} &nbsp;|&nbsp; {{ profile.email }}
+    {% if profile.headline %}
+    <div class="headline">{{ profile.headline }}</div>
+    {% endif %}
+    <div class="contact-line">
+      {{ profile.location }}
+      {% if profile.phone %}  |  {{ profile.phone }}{% endif %}
+       |  <a href="mailto:{{ profile.email }}">{{ profile.email }}</a>
     </div>
+    {% if profile.linkedin or profile.github %}
+    <div class="contact-line">
+      {% if profile.linkedin %}<a href="https://{{ profile.linkedin }}">{{ profile.linkedin }}</a>{% endif %}
+      {% if profile.linkedin and profile.github %}  |  {% endif %}
+      {% if profile.github %}<a href="https://{{ profile.github }}">{{ profile.github }}</a>{% endif %}
+    </div>
+    {% endif %}
+    {% if profile.portfolio_url %}
+    <div class="contact-line">
+      Personal website - <a href="{{ profile.portfolio_url }}">{{ profile.portfolio_url }}</a>
+    </div>
+    {% endif %}
   </div>
 
   <h2>Professional Summary</h2>
   <p class="summary">{{ app.tailored_summary }}</p>
 
-  <h2>Technical Skills</h2>
-  <p class="skills-line">
-    <span class="skills-label">Core Technologies:</span>
-    {{ merged_skills | join(", ") }}
-  </p>
-  {% if profile.secondary_skills %}
-  <p class="skills-line">
-    <span class="skills-label">Additional Tools &amp; Frameworks:</span>
-    {{ profile.secondary_skills | join(", ") }}
-  </p>
+  <h2>Core Technical Skills</h2>
+  {% if profile.base_resume.skill_categories %}
+  <ul class="skills-list">
+    {% for category, items in profile.base_resume.skill_categories.items() %}
+    <li><span class="skill-cat">{{ category }}:</span> {{ items | join(", ") }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="summary">{{ profile.core_skills | join(", ") }}</p>
   {% endif %}
 
+  {% if experiences %}
   <h2>Experience</h2>
-  {% for exp in app.tailored_experience %}
+  {% for exp in experiences %}
   <div class="exp-block">
-    <table class="role-header">
+    <table class="role-header" cellspacing="0" cellpadding="0">
       <tr>
         <td>
           <span class="role-title">{{ exp.title }}</span>
-          <span class="role-company"> &mdash; {{ exp.company }}</span>
+          <span class="role-company"> — {{ exp.company }}</span>
         </td>
         <td class="role-period">{{ exp.period }}</td>
       </tr>
@@ -170,19 +260,32 @@
     </ul>
   </div>
   {% endfor %}
+  {% endif %}
+
+  {% if projects %}
+  <h2>Projects</h2>
+  {% for proj in projects %}
+  <div class="project-block">
+    <div class="project-title">{{ proj.name }}</div>
+    {% if proj.tech_stack %}
+    <div class="project-stack">{{ proj.tech_stack | join(", ") }}</div>
+    {% endif %}
+    <ul class="bullets">
+      {% for bullet in proj.bullets %}
+      <li>{{ bullet }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+  {% endif %}
 
   {% if profile.base_resume.education %}
-  <h2>Education</h2>
-  {% for edu in profile.base_resume.education %}
-  <table class="edu-row">
-    <tr>
-      <td>
-        <span class="edu-degree">{{ edu.degree }}</span> &mdash; {{ edu.institution }}
-      </td>
-      <td class="edu-year">{{ edu.year }}</td>
-    </tr>
-  </table>
-  {% endfor %}
+  <div class="education-line">
+    <span class="edu-label">Education:</span>
+    {% for edu in profile.base_resume.education %}
+      <span class="edu-degree">{{ edu.degree }}</span> — {{ edu.institution }}{% if edu.year %} ({{ edu.year }}){% endif %}{% if not loop.last %}; {% endif %}
+    {% endfor %}
+  </div>
   {% endif %}
 </body>
 </html>

@@ -11,13 +11,14 @@ import httpx
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-from app.nodes.fetcher import load_candidate_profile
+from app.nodes.fetcher import resolve_candidate_profile
 from app.state import (
     AgentState,
     ApplicationStatus,
     CandidateProfile,
     ExperienceItem,
     JobPosting,
+    ProjectItem,
     TailoredApplication,
 )
 
@@ -25,7 +26,7 @@ load_dotenv()
 
 NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_MODELS_URL = "https://integrate.api.nvidia.com/v1/models"
-DEFAULT_NVIDIA_MODEL = "google/gemma-3-4b-it"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-bolt-e4b"
 
 _SKIP_KEYWORDS = (
     "embed", "guard", "safety", "retriever", "parse",
@@ -34,9 +35,7 @@ _SKIP_KEYWORDS = (
     "1t-", "550b", "omni", "-vl-",
 )
 _PREFERRED_LIVE_MODELS = (
-    "google/gemma-3-4b-it",
     "nvidia/nemotron-3.5-bolt-e4b",
-    "google/gemma-3-12b-it",
     "z-ai/glm-5.3-flash",
     "minimaxai/minimax-m3.1-flash",
     "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -50,31 +49,39 @@ class TailoredResumeOutput(BaseModel):
     tailored_summary: str = Field(
         description="2-3 sentence professional summary aligned to the target role and truthful candidate skills."
     )
+    tailored_projects: list[ProjectItem] = Field(
+        default_factory=list,
+        description="Top 4 to 5 most relevant projects selected and tailored from base_resume.projects."
+    )
     tailored_experience: list[ExperienceItem] = Field(
-        description="Rewritten experience items keeping exact companies and periods from the base resume."
+        default_factory=list,
+        description="Tailored work experience items from base_resume.experience. Must be [] if experience is empty."
     )
 
 
 PROMPT_INSTRUCTIONS = """You are an expert technical resume strategist and ATS optimization specialist.
-Tailor the candidate's resume for the target software engineering job posting.
+Tailor the candidate's resume for the target job posting.
 
 STRICT RULES:
-1. TRUTHFULNESS FIRST: Never invent employers, job titles, dates, metrics, or technologies absent from the candidate's base resume or skill lists.
-2. ATS ALIGNMENT: Extract 8-12 concrete technical keywords/phrases from the job posting, and naturally weave matching truthful keywords into the summary and bullets.
-3. IMPACT & CLARITY: Write a 2-3 sentence summary. Keep each experience item's company and period identical to the base resume, with 2-4 concise action bullets.
-4. REVISION HANDLING: If reviewer feedback is provided, satisfy every note while staying 100% factual.
+1. SOURCE OF TRUTH ONLY: Never invent employers, job titles, "Project Lead", dates, metrics, or technologies absent from the candidate's profile.
+   - If `experience` is empty ([]), you MUST return `"tailored_experience": []` and present ONLY their real `projects`.
+   - If `projects` is empty ([]), return `"tailored_projects": []` and tailor ONLY their `experience`.
+   - If both are present, tailor both while keeping total content concise enough for 1 page.
+2. STRICT 1-PAGE BUDGET: Select and rank the TOP 4 to 5 most relevant projects for the target job (omit less relevant ones so the entire resume fits cleanly on 1 single page). Keep exact project names and 2-3 crisp action bullets (max 22 words each) per project.
+3. ATS ALIGNMENT: Extract 8-12 concrete technical keywords/phrases from the job posting and weave matching truthful keywords naturally into the summary and bullets.
+4. REVISION HANDLING: If reviewer notes are provided, satisfy every note while staying 100% factual and within 1 page.
 5. OUTPUT FORMAT: Return ONLY raw JSON (no markdown fences, no commentary) using this exact structure:
 {
   "extracted_keywords": ["keyword1", "keyword2"],
   "tailored_summary": "2-3 sentence summary...",
-  "tailored_experience": [
+  "tailored_projects": [
     {
-      "title": "Role Title",
-      "company": "Exact Company Name",
-      "period": "Exact Period",
+      "name": "Exact Project Name",
+      "tech_stack": ["Tech1", "Tech2"],
       "bullets": ["Action bullet 1", "Action bullet 2"]
     }
-  ]
+  ],
+  "tailored_experience": []
 }"""
 
 
@@ -136,7 +143,9 @@ def _build_initial_prompt(profile: CandidateProfile, job: JobPosting) -> str:
         "full_name": profile.full_name,
         "core_skills": profile.core_skills,
         "secondary_skills": profile.secondary_skills,
-        "base_resume": profile.base_resume.model_dump(),
+        "base_summary": profile.base_resume.summary,
+        "projects": [p.model_dump() for p in profile.base_resume.projects],
+        "experience": [e.model_dump() for e in profile.base_resume.experience],
     }
     return (
         f"{PROMPT_INSTRUCTIONS}\n\n"
@@ -146,7 +155,7 @@ def _build_initial_prompt(profile: CandidateProfile, job: JobPosting) -> str:
         f"- Location: {job.location}\n"
         f"- Pre-matched Skills: {', '.join(job.matched_skills) or 'None'}\n"
         f"- Description:\n{job.description[:2200]}\n\n"
-        f"CANDIDATE PROFILE & BASE RESUME:\n"
+        f"CANDIDATE PROFILE (SOURCE OF TRUTH):\n"
         f"{json.dumps(candidate_payload, indent=2)}\n\n"
         f"Respond with ONLY the valid JSON object."
     )
@@ -159,16 +168,23 @@ def _build_revision_prompt(
     current_draft = {
         "extracted_keywords": existing_app.extracted_keywords,
         "tailored_summary": existing_app.tailored_summary,
+        "tailored_projects": [p.model_dump() for p in existing_app.tailored_projects],
         "tailored_experience": [e.model_dump() for e in existing_app.tailored_experience],
+    }
+    source_of_truth = {
+        "core_skills": profile.core_skills,
+        "secondary_skills": profile.secondary_skills,
+        "projects": [p.model_dump() for p in profile.base_resume.projects],
+        "experience": [e.model_dump() for e in profile.base_resume.experience],
     }
     return (
         f"{PROMPT_INSTRUCTIONS}\n\n"
         f"REVISION REQUEST FOR: {job.title} @ {job.company}\n"
-        f"REVIEWER NOTES (MUST ADDRESS): {existing_app.reviewer_notes or 'Refine clarity and keyword alignment.'}\n\n"
+        f"REVIEWER NOTES (MUST ADDRESS): {existing_app.reviewer_notes or 'Refine clarity and keep strictly 1 page.'}\n\n"
         f"CURRENT DRAFT TO REVISE:\n"
         f"{json.dumps(current_draft, indent=2)}\n\n"
-        f"FACTUAL BASE RESUME & SKILLS (SOURCE OF TRUTH):\n"
-        f"{json.dumps({'core_skills': profile.core_skills, 'secondary_skills': profile.secondary_skills, 'base_resume': profile.base_resume.model_dump()}, indent=2)}\n\n"
+        f"FACTUAL CANDIDATE DATA (SOURCE OF TRUTH):\n"
+        f"{json.dumps(source_of_truth, indent=2)}\n\n"
         f"Respond with ONLY the valid JSON object."
     )
 
@@ -180,7 +196,7 @@ async def _invoke_nim_with_fallback(
     prompt: str,
 ) -> TailoredResumeOutput:
     attempt_errors: list[str] = []
-    for model_name in candidate_models[:5]:
+    for model_name in candidate_models[:4]:
         print(f"   -> Trying {model_name}...")
         try:
             resp = await client.post(
@@ -211,9 +227,7 @@ async def _invoke_nim_with_fallback(
             json_payload = _extract_json_payload(raw_content)
 
             if not json_payload.strip():
-                finish_reason = choice.get("finish_reason")
-                has_reasoning = bool(message.get("reasoning_content"))
-                err = f"[{model_name}] empty content (finish_reason={finish_reason}, reasoning={has_reasoning})"
+                err = f"[{model_name}] empty content (finish_reason={choice.get('finish_reason')})"
                 print(f"      Failed: {err}")
                 attempt_errors.append(err)
                 continue
@@ -248,12 +262,21 @@ async def _tailor_single_job(
     result = await _invoke_nim_with_fallback(client, api_key, candidate_models, prompt)
     now_iso = datetime.now(timezone.utc).isoformat()
 
+    # Hard guardrails: never output sections absent from the candidate's registered profile
+    final_projects = (
+        result.tailored_projects[:5] if profile.base_resume.projects else []
+    )
+    final_experience = (
+        result.tailored_experience if profile.base_resume.experience else []
+    )
+
     if is_revision and existing_app is not None:
         return existing_app.model_copy(
             update={
                 "extracted_keywords": result.extracted_keywords,
                 "tailored_summary": result.tailored_summary,
-                "tailored_experience": result.tailored_experience,
+                "tailored_projects": final_projects,
+                "tailored_experience": final_experience,
                 "status": ApplicationStatus.PENDING_REVIEW,
                 "revision_count": existing_app.revision_count + 1,
                 "updated_at": now_iso,
@@ -265,7 +288,8 @@ async def _tailor_single_job(
         job=job,
         extracted_keywords=result.extracted_keywords,
         tailored_summary=result.tailored_summary,
-        tailored_experience=result.tailored_experience,
+        tailored_projects=final_projects,
+        tailored_experience=final_experience,
         status=ApplicationStatus.PENDING_REVIEW,
         updated_at=now_iso,
     )
@@ -281,7 +305,7 @@ async def tailor_resumes_node(state: AgentState) -> dict[str, Any]:
             ]
         }
 
-    profile = load_candidate_profile(state)
+    profile = await resolve_candidate_profile(state)
     existing_raw = state.get("tailored_applications") or []
     errors: list[str] = []
 
@@ -333,41 +357,3 @@ async def tailor_resumes_node(state: AgentState) -> dict[str, Any]:
             "tailored_applications": [a.model_dump() for a in tailored_apps],
             "errors": errors,
         }
-
-
-async def _run_smoke_test() -> None:
-    from app.nodes.fetcher import fetch_jobs_node
-
-    print("1. Fetching top matched jobs...")
-    fetch_state = await fetch_jobs_node({})
-    top_two = fetch_state["matched_jobs"][:2]
-
-    print(f"2. Tailoring resumes for {len(top_two)} jobs via NVIDIA NIM...")
-    tailor_state = await tailor_resumes_node(
-        {
-            "candidate_profile": fetch_state["candidate_profile"],
-            "matched_jobs": top_two,
-        }
-    )
-
-    if tailor_state["errors"]:
-        print("\nErrors:")
-        for err in tailor_state["errors"]:
-            print(f"  - {err}")
-
-    apps = tailor_state["tailored_applications"]
-    print(f"\nGenerated {len(apps)} tailored resume drafts:\n")
-    for app_item in apps:
-        job = app_item["job"]
-        print(f"=== {job['title']} @ {job['company']} ({app_item['application_id']}) ===")
-        print(f"Keywords: {', '.join(app_item['extracted_keywords'])}")
-        print(f"Summary:  {app_item['tailored_summary']}")
-        for exp in app_item["tailored_experience"]:
-            print(f"  * {exp['title']} @ {exp['company']} ({exp['period']})")
-            for b in exp["bullets"]:
-                print(f"    - {b}")
-        print()
-
-
-if __name__ == "__main__":
-    asyncio.run(_run_smoke_test())
