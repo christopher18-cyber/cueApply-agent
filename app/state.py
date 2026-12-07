@@ -53,7 +53,7 @@ class JobPosting(BaseModel):
     description: str
     published_at: Optional[str] = None
     match_score: float = 0.0
-    watched_skills: list[str] = Field(default_factory=list)
+    matched_skills: list[str] = Field(default_factory=list)
     matched_role: Optional[str] = None
 
 
@@ -66,6 +66,7 @@ class TailoredApplication(BaseModel):
     pdf_path: Optional[str] = None
     status: ApplicationStatus = ApplicationStatus.PENDING_REVIEW
     reviewer_notes: Optional[str] = None
+    reviewer_count: int = 0
     updated_at: str = Field(
         default_factory= lambda: datetime.now(timezone.utc).isoformat()
     )
