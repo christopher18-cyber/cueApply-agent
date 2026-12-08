@@ -26,10 +26,38 @@ PROJECT_ROOT = APP_DIR.parent
 TEMPLATES_DIR = APP_DIR / "templates"
 OUTPUT_DIR = PROJECT_ROOT / "output" / "resumes"
 
+_SKILL_CATEGORY_PRIORITY = [
+    "backend frameworks",
+    "backend",
+    "ai & agentic frameworks",
+    "ai & ml",
+    "frontend & mobile",
+    "frontend",
+    "mobile",
+    "databases & tools",
+    "databases",
+    "cloud & devops",
+    "tools",
+]
+
 
 def _slugify(value: str) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", value.strip()).strip("_").lower()
     return cleaned[:40] or "resume"
+
+
+def _ordered_skill_categories(
+    categories: dict[str, list[str]],
+) -> list[tuple[str, list[str]]]:
+    def _sort_key(item: tuple[str, list[str]]) -> tuple[int, str]:
+        name_lower = item[0].strip().lower()
+        if name_lower in ("other", "others", "additional", "additional tools"):
+            return (999, name_lower)
+        if name_lower in _SKILL_CATEGORY_PRIORITY:
+            return (_SKILL_CATEGORY_PRIORITY.index(name_lower), name_lower)
+        return (100, name_lower)
+
+    return sorted(categories.items(), key=_sort_key)
 
 
 def _count_pdf_pages(pdf_bytes: bytes) -> int:
@@ -68,6 +96,7 @@ async def _generate_application_pdf(
 
     template = env.get_template("resume.html")
 
+    ordered_skills = _ordered_skill_categories(profile.base_resume.skill_categories)
     experiences: list[ExperienceItem] = (
         app_item.tailored_experience
         if profile.base_resume.experience
@@ -82,6 +111,7 @@ async def _generate_application_pdf(
     html_content = template.render(
         profile=profile,
         app=app_item,
+        skill_categories=ordered_skills,
         experiences=experiences,
         projects=projects[:5],
         compact=False,
@@ -93,6 +123,7 @@ async def _generate_application_pdf(
         html_content = template.render(
             profile=profile,
             app=app_item,
+            skill_categories=ordered_skills,
             experiences=experiences,
             projects=projects[:5],
             compact=True,
@@ -106,6 +137,7 @@ async def _generate_application_pdf(
             html_content = template.render(
                 profile=profile,
                 app=app_item,
+                skill_categories=ordered_skills,
                 experiences=experiences,
                 projects=projects[:max_trimmed],
                 compact=True,
