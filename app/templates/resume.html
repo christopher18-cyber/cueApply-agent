@@ -214,14 +214,21 @@
     </div>
     {% if profile.linkedin or profile.github %}
     <div class="contact-line">
-      {% if profile.linkedin %}<a href="https://{{ profile.linkedin }}">{{ profile.linkedin }}</a>{% endif %}
+      {% if profile.linkedin %}
+        {% set li_url = profile.linkedin if profile.linkedin.startswith("http") else "https://" ~ profile.linkedin %}
+        <a href="{{ li_url }}">{{ profile.linkedin }}</a>
+      {% endif %}
       {% if profile.linkedin and profile.github %}  |  {% endif %}
-      {% if profile.github %}<a href="https://{{ profile.github }}">{{ profile.github }}</a>{% endif %}
+      {% if profile.github %}
+        {% set gh_url = profile.github if profile.github.startswith("http") else "https://" ~ profile.github %}
+        <a href="{{ gh_url }}">{{ profile.github }}</a>
+      {% endif %}
     </div>
     {% endif %}
     {% if profile.portfolio_url %}
+    {% set port_url = profile.portfolio_url if profile.portfolio_url.startswith("http") else "https://" ~ profile.portfolio_url %}
     <div class="contact-line">
-      Personal website - <a href="{{ profile.portfolio_url }}">{{ profile.portfolio_url }}</a>
+      Personal website - <a href="{{ port_url }}">{{ profile.portfolio_url }}</a>
     </div>
     {% endif %}
   </div>
@@ -230,7 +237,13 @@
   <p class="summary">{{ app.tailored_summary }}</p>
 
   <h2>Core Technical Skills</h2>
-  {% if profile.base_resume.skill_categories %}
+  {% if skill_categories %}
+  <ul class="skills-list">
+    {% for category, items in skill_categories %}
+    <li><span class="skill-cat">{{ category }}:</span> {{ items | join(", ") }}</li>
+    {% endfor %}
+  </ul>
+  {% elif profile.base_resume.skill_categories %}
   <ul class="skills-list">
     {% for category, items in profile.base_resume.skill_categories.items() %}
     <li><span class="skill-cat">{{ category }}:</span> {{ items | join(", ") }}</li>
