@@ -26,7 +26,7 @@ load_dotenv()
 
 NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_MODELS_URL = "https://integrate.api.nvidia.com/v1/models"
-DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-bolt-e4b"
 
 _SKIP_KEYWORDS = (
     "embed", "guard", "safety", "retriever", "parse",
@@ -210,7 +210,7 @@ async def _invoke_nim_with_fallback(
                     "model": model_name,
                     "messages": [{"role": "user", "content": prompt}],
                     "temperature": 0.2,
-                    "max_tokens": 4096,
+                    "max_tokens": 8192, "chat_template_kwargs": {"enable_thinking": False},
                     "stream": False,
                 },
             )
@@ -309,7 +309,7 @@ async def tailor_resumes_node(state: AgentState) -> dict[str, Any]:
     existing_raw = state.get("tailored_applications") or []
     errors: list[str] = []
 
-    timeout = httpx.Timeout(45.0, connect=10.0)
+    timeout = httpx.Timeout(180.0, connect=20.0)  # CHANGED: was 45s and 10s
     async with httpx.AsyncClient(timeout=timeout) as client:
         candidate_models = await _resolve_candidate_models(client, api_key)
 
