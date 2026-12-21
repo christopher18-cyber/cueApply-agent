@@ -26,7 +26,7 @@ load_dotenv()
 
 NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_MODELS_URL = "https://integrate.api.nvidia.com/v1/models"
-DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-bolt-e4b"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 _SKIP_KEYWORDS = (
     "embed", "guard", "safety", "retriever", "parse",
