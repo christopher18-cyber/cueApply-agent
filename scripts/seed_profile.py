@@ -1,4 +1,5 @@
 import asyncio
+import sys  # CHANGED
 
 from app.db import configure_windows_event_loop, init_db, upsert_candidate_profile
 from app.state import BaseResume, CandidateProfile, EducationItem, ProjectItem
@@ -7,7 +8,7 @@ from app.state import BaseResume, CandidateProfile, EducationItem, ProjectItem
 async def main() -> None:
     await init_db()
     chris_profile = CandidateProfile(
-        candidate_id="christopher_adegoke",
+        candidate_id=sys.argv[1],  # CHANGED: your account ID
         full_name="ADEGOKE CHRISTOPHER",
         headline="Full-Stack Developer / Backend Developer / Mobile Developer / Agentic AI Developer",
         email="christopheradegoke4@gmail.com",
@@ -34,7 +35,7 @@ async def main() -> None:
             "FAISS", "HuggingFace", "Pydantic", "Next.js", "HTML5", "CSS3",
             "Git", "GitHub", "Postman", "AWS", "Supabase", "OpenCV", "Scikit-learn", "JWT",
         ],
-        excluded_keywords=["intern", "internship", "director", "vp ", "principal"],
+        excluded_keywords=["intern", "internship", "director", "vp ", "principal", "senior", "sr.", "staff"],  # CHANGED
         min_match_score=0.2,
         max_daily_jobs=5,
         base_resume=BaseResume(
