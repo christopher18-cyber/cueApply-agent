@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -26,6 +27,15 @@ from app.graph import build_cueapply_graph
 from app.state import ApplicationStatus, CandidateProfile
 
 configure_windows_event_loop()
+
+
+async def verify_internal_api_key(
+    x_internal_api_key: Optional[str] = Header(default=None),
+) -> None:
+    expected = (os.getenv("INTERNAL_API_KEY") or "").strip()
+    if not expected or x_internal_api_key != expected:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-Internal-Api-Key")
+
 
 
 class StartRunRequest(BaseModel):
@@ -56,6 +66,7 @@ app = FastAPI(
     title="CueApply Agent API",
     version="1.0.0",
     lifespan=lifespan,
+    dependencies=[Depends(verify_internal_api_key)],
 )
 
 app.add_middleware(
@@ -92,6 +103,30 @@ async def fetch_candidate(candidate_id: str) -> CandidateProfile:
         return await get_candidate_profile(candidate_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/candidates/{candidate_id}/applications")
+async def list_candidate_applications(candidate_id: str) -> dict[str, Any]:
+    """Return all saved applications for a candidate ordered by most recently updated."""
+    async with get_db_conn() as conn:
+        cur = await conn.execute(
+            """
+            SELECT application_id, run_id, status, application_data, updated_at
+            FROM applications
+            WHERE candidate_id = %s
+            ORDER BY updated_at DESC;
+            """,
+            (candidate_id,),
+        )
+        rows = await cur.fetchall()
+
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        app_data = dict(row["application_data"])
+        app_data["run_id"] = row["run_id"]
+        items.append(app_data)
+
+    return {"candidate_id": candidate_id, "applications": items}
 
 
 @app.post("/api/runs/start")
@@ -180,6 +215,7 @@ async def download_application_pdf(application_id: str) -> FileResponse:
         media_type="application/pdf",
         filename=pdf_path.name,
     )
+
 
 if __name__ == "__main__":
     import uvicorn

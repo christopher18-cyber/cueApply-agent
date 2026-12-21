@@ -284,7 +284,7 @@ async def _tailor_single_job(
         )
 
     return TailoredApplication(
-        application_id=f"app_{job.job_id}",
+        application_id=f"app_{profile.candidate_id}_{job.job_id}",
         job=job,
         extracted_keywords=result.extracted_keywords,
         tailored_summary=result.tailored_summary,
