@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any
 
 from app.db import mark_jobs_seen, save_applications
@@ -14,25 +13,14 @@ async def submitter_node(state: AgentState) -> dict[str, Any]:
     raw_apps = state.get("tailored_applications") or []
     apps = [TailoredApplication.model_validate(a) for a in raw_apps]
 
-    now_iso = datetime.now(timezone.utc).isoformat()
-    finalized: list[TailoredApplication] = []
-    processed_job_ids: list[str] = []
+    # CHANGED: nothing is sent yet, so approved jobs stay APPROVED,
+    # and only jobs you decided on are marked as seen
+    decided = {ApplicationStatus.APPROVED, ApplicationStatus.REJECTED}
 
-    for app_item in apps:
-        processed_job_ids.append(app_item.job.job_id)
-        if app_item.status == ApplicationStatus.APPROVED:
-            # Hook for ATS form-fill / email dispatch integration
-            app_item = app_item.model_copy(
-                update={
-                    "status": ApplicationStatus.SUBMITTED,
-                    "updated_at": now_iso,
-                }
-            )
-        finalized.append(app_item)
+    await save_applications(profile.candidate_id, state.get("run_id"), apps)
+    await mark_jobs_seen(
+        profile.candidate_id,
+        [a.job.job_id for a in apps if a.status in decided],
+    )
 
-    await save_applications(profile.candidate_id, state.get("run_id"), finalized)
-    await mark_jobs_seen(profile.candidate_id, processed_job_ids)
-
-    return {
-        "tailored_applications": [a.model_dump() for a in finalized],
-    }
+    return {"tailored_applications": [a.model_dump() for a in apps]}
