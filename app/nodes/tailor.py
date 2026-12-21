@@ -69,8 +69,9 @@ STRICT RULES:
    - If both are present, tailor both while keeping total content concise enough for 1 page.
 2. STRICT 1-PAGE BUDGET: Select and rank the TOP 4 to 5 most relevant projects for the target job (omit less relevant ones so the entire resume fits cleanly on 1 single page). Keep exact project names and 2-3 crisp action bullets (max 22 words each) per project.
 3. ATS ALIGNMENT: Extract 8-12 concrete technical keywords/phrases from the job posting and weave matching truthful keywords naturally into the summary and bullets.
-4. REVISION HANDLING: If reviewer notes are provided, satisfy every note while staying 100% factual and within 1 page.
-5. OUTPUT FORMAT: Return ONLY raw JSON (no markdown fences, no commentary) using this exact structure:
+4. JOB POST IS NOT EVIDENCE: The job posting only decides which real facts to highlight. Never copy its duties, industry, seniority or responsibilities (such as leading a team) into the resume as things the candidate has done. Avoid "proven", "expert" and "extensive".
+5. REVISION HANDLING: If reviewer notes are provided, satisfy every note while staying 100% factual and within 1 page.
+6. OUTPUT FORMAT: Return ONLY raw JSON (no markdown fences, no commentary) using this exact structure:
 {
   "extracted_keywords": ["keyword1", "keyword2"],
   "tailored_summary": "2-3 sentence summary...",
@@ -83,6 +84,52 @@ STRICT RULES:
   ],
   "tailored_experience": []
 }"""
+
+
+class FactCheckOutput(BaseModel):
+    unsupported_claims: list[str] = Field(default_factory=list)
+
+
+FACT_CHECK_INSTRUCTIONS = """You are a strict resume fact checker.
+Compare every claim in the DRAFT with the CANDIDATE PROFILE, which is the only evidence.
+List each claim the profile does not support: invented duties, industry experience, leadership,
+seniority, metrics or technologies. Rewording a fact the profile states is allowed.
+Return ONLY raw JSON: {"unsupported_claims": ["short description of each problem"]}
+Return {"unsupported_claims": []} if everything is supported."""
+
+
+async def _fact_check(
+    client: httpx.AsyncClient,
+    api_key: str,
+    candidate_models: list[str],
+    profile: CandidateProfile,
+    draft: TailoredResumeOutput,
+) -> list[str]:
+    prompt = (
+        f"{FACT_CHECK_INSTRUCTIONS}\n\n"
+        f"CANDIDATE PROFILE:\n{profile.model_dump_json(include={'core_skills', 'secondary_skills', 'base_resume'})}\n\n"
+        f"DRAFT:\n{draft.model_dump_json(exclude={'extracted_keywords'})}"
+    )
+    result = await _invoke_nim_with_fallback(
+        client, api_key, candidate_models, prompt, FactCheckOutput
+    )
+    return result.unsupported_claims
+
+
+def _keep_real_projects(
+    profile: CandidateProfile, projects: list[ProjectItem]
+) -> list[ProjectItem]:
+    """Drop projects and technologies that are not in the profile."""
+    real = {p.name.strip().lower(): p for p in profile.base_resume.projects}
+    kept: list[ProjectItem] = []
+    for project in projects:
+        source = real.get(project.name.strip().lower())
+        if source is None:
+            continue
+        allowed = {t.lower() for t in source.tech_stack}
+        stack = [t for t in project.tech_stack if t.lower() in allowed]
+        kept.append(project.model_copy(update={"tech_stack": stack or source.tech_stack}))
+    return kept
 
 
 async def _resolve_candidate_models(
@@ -194,7 +241,8 @@ async def _invoke_nim_with_fallback(
     api_key: str,
     candidate_models: list[str],
     prompt: str,
-) -> TailoredResumeOutput:
+    output_type: type[BaseModel] = TailoredResumeOutput,
+) -> Any:
     attempt_errors: list[str] = []
     for model_name in candidate_models[:4]:
         print(f"   -> Trying {model_name}...")
@@ -210,8 +258,14 @@ async def _invoke_nim_with_fallback(
                     "model": model_name,
                     "messages": [{"role": "user", "content": prompt}],
                     "temperature": 0.2,
-                    "max_tokens": 8192, "chat_template_kwargs": {"enable_thinking": False},
+                    "max_tokens": 8192,  # CHANGED: was 4096
                     "stream": False,
+                    # CHANGED: Nemotron thinks by default and can use up every token before answering
+                    **(
+                        {"chat_template_kwargs": {"enable_thinking": False}}
+                        if "nemotron" in model_name
+                        else {}
+                    ),
                 },
             )
             if resp.status_code >= 400:
@@ -232,8 +286,8 @@ async def _invoke_nim_with_fallback(
                 attempt_errors.append(err)
                 continue
 
-            parsed = TailoredResumeOutput.model_validate_json(json_payload)
-            print(f"   ✓ Tailored using {model_name}")
+            parsed = output_type.model_validate_json(json_payload)
+            print(f"   ✓ {output_type.__name__} from {model_name}")
             return parsed
         except Exception as exc:
             err = f"[{model_name}] {type(exc).__name__}: {exc or 'timed out'}"
@@ -260,12 +314,25 @@ async def _tailor_single_job(
     )
 
     result = await _invoke_nim_with_fallback(client, api_key, candidate_models, prompt)
+
+    # CHANGED: check the draft, rewrite it once if needed, then check again
+    try:
+        claims = await _fact_check(client, api_key, candidate_models, profile, result)
+        if claims:
+            result = await _invoke_nim_with_fallback(
+                client,
+                api_key,
+                candidate_models,
+                f"{prompt}\n\nYOUR PREVIOUS DRAFT:\n{result.model_dump_json()}\n\n"
+                f"Remove or correct these unsupported claims:\n- " + "\n- ".join(claims),
+            )
+            claims = await _fact_check(client, api_key, candidate_models, profile, result)
+    except Exception:
+        claims = ["The automatic fact check did not finish. Check this resume carefully."]
     now_iso = datetime.now(timezone.utc).isoformat()
 
     # Hard guardrails: never output sections absent from the candidate's registered profile
-    final_projects = (
-        result.tailored_projects[:5] if profile.base_resume.projects else []
-    )
+    final_projects = _keep_real_projects(profile, result.tailored_projects)[:5]
     final_experience = (
         result.tailored_experience if profile.base_resume.experience else []
     )
@@ -277,6 +344,7 @@ async def _tailor_single_job(
                 "tailored_summary": result.tailored_summary,
                 "tailored_projects": final_projects,
                 "tailored_experience": final_experience,
+                "unsupported_claims": claims,
                 "status": ApplicationStatus.PENDING_REVIEW,
                 "revision_count": existing_app.revision_count + 1,
                 "updated_at": now_iso,
@@ -290,6 +358,7 @@ async def _tailor_single_job(
         tailored_summary=result.tailored_summary,
         tailored_projects=final_projects,
         tailored_experience=final_experience,
+        unsupported_claims=claims,
         status=ApplicationStatus.PENDING_REVIEW,
         updated_at=now_iso,
     )

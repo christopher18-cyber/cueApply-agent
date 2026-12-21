@@ -84,6 +84,7 @@ class TailoredApplication(BaseModel):
     tailored_summary: str = ""
     tailored_projects: list[ProjectItem] = Field(default_factory=list)
     tailored_experience: list[ExperienceItem] = Field(default_factory=list)
+    unsupported_claims: list[str] = Field(default_factory=list)  # CHANGED
     pdf_path: Optional[str] = None
     status: ApplicationStatus = ApplicationStatus.PENDING_REVIEW
     reviewer_notes: Optional[str] = None
