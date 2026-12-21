@@ -59,12 +59,16 @@ async def human_review_node(state: AgentState) -> dict[str, Any]:
     }
 
 
-def route_after_review(state: AgentState) -> Literal["tailor", "submitter"]:
+def route_after_review(state: AgentState) -> Literal["tailor", "human_review", "submitter"]:
     """Loop back to tailor -> pdf_maker if any draft needs revision; otherwise submit."""
     raw_apps = state.get("tailored_applications") or []
     for raw in raw_apps:
         if raw.get("status") == ApplicationStatus.NEEDS_REVISION.value:
             return "tailor"
+    # CHANGED: keep waiting until every job has a decision
+    for raw in raw_apps:
+        if raw.get("status") == ApplicationStatus.PENDING_REVIEW.value:
+            return "human_review"
     return "submitter"
 
 
@@ -86,6 +90,7 @@ def build_cueapply_graph(checkpointer: Any):
         route_after_review,
         {
             "tailor": "tailor",
+            "human_review": "human_review",  # CHANGED
             "submitter": "submitter",
         },
     )
