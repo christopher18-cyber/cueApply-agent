@@ -220,7 +220,7 @@ async def download_application_pdf(application_id: str) -> FileResponse:
 if __name__ == "__main__":
     import uvicorn
 
-    config = uvicorn.Config(app, host="0.0.0.0", port=8000, reload=False)
+    config = uvicorn.Config(app, host="127.0.0.1", port=8000, reload=False)
     server = uvicorn.Server(config)
 
     if sys.platform == "win32":
