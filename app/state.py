@@ -101,6 +101,7 @@ class AgentState(TypedDict, total=False):
     seen_job_ids: list[str]
     raw_jobs: list[dict[str, Any]]
     matched_jobs: list[dict[str, Any]]
+    manual_jobs: list[dict[str, Any]]  # CHANGED: a job pasted by the user
     tailored_applications: list[dict[str, Any]]
     approval_decisions: dict[str, Any]
     errors: Annotated[list[str], operator.add]
