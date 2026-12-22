@@ -24,6 +24,7 @@ from app.db import (
     upsert_candidate_profile,
 )
 from app.graph import build_cueapply_graph
+from app.job_import import JobImportError, build_manual_job
 from app.state import ApplicationStatus, CandidateProfile
 
 configure_windows_event_loop()
@@ -40,6 +41,14 @@ async def verify_internal_api_key(
 
 class StartRunRequest(BaseModel):
     candidate_id: str
+
+
+class LinkRunRequest(BaseModel):
+    candidate_id: str
+    url: Optional[str] = None
+    text: Optional[str] = None
+    title: Optional[str] = None
+    company: Optional[str] = None
 
 
 class ApplicationDecision(BaseModel):
@@ -129,35 +138,103 @@ async def list_candidate_applications(candidate_id: str) -> dict[str, Any]:
     return {"candidate_id": candidate_id, "applications": items}
 
 
+RUN_TASKS: dict[str, asyncio.Task] = {}
+RUN_FAILURES: dict[str, str] = {}
+
+
+def _run_is_active(run_id: str) -> bool:
+    task = RUN_TASKS.get(run_id)
+    return task is not None and not task.done()
+
+
+def _launch_in_background(run_id: str, graph_input: Any) -> None:
+    """Run the graph without making the caller wait. Poll GET /api/runs/{run_id}."""
+    config = {"configurable": {"thread_id": run_id}}
+    RUN_FAILURES.pop(run_id, None)
+
+    async def work() -> None:
+        try:
+            await app.state.graph.ainvoke(graph_input, config=config)
+        except Exception as exc:  # noqa: BLE001
+            print(f"Run {run_id} failed: {exc!r}")
+            RUN_FAILURES[run_id] = str(exc) or type(exc).__name__
+
+    RUN_TASKS[run_id] = asyncio.create_task(work())
+
+
+def _running_response(run_id: str, candidate_id: Optional[str] = None) -> dict[str, Any]:
+    return {
+        "run_id": run_id,
+        "candidate_id": candidate_id,
+        "workflow_status": "RUNNING",
+        "applications": [],
+        "errors": [],
+    }
+
+
 @app.post("/api/runs/start")
 async def start_workflow_run(payload: StartRunRequest) -> dict[str, Any]:
-    """Fetch jobs, tailor resumes, render 1-page PDFs, and pause at human_review."""
+    """Start finding jobs and writing resumes in the background."""
     try:
         await get_candidate_profile(payload.candidate_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     run_id = f"run_{uuid.uuid4().hex[:8]}"
-    config = {"configurable": {"thread_id": run_id}}
+    _launch_in_background(run_id, {"run_id": run_id, "candidate_id": payload.candidate_id})
+    return _running_response(run_id, payload.candidate_id)
 
-    result = await app.state.graph.ainvoke(
-        {"run_id": run_id, "candidate_id": payload.candidate_id},
-        config=config,
+
+@app.post("/api/runs/from-link")
+async def start_run_from_link(payload: LinkRunRequest) -> dict[str, Any]:
+    """Write a resume for one job the user pasted (link or text)."""
+    try:
+        await get_candidate_profile(payload.candidate_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    try:
+        job = await build_manual_job(payload.url, payload.text, payload.title, payload.company)
+    except JobImportError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    run_id = f"run_{uuid.uuid4().hex[:8]}"
+    _launch_in_background(
+        run_id,
+        {
+            "run_id": run_id,
+            "candidate_id": payload.candidate_id,
+            "manual_jobs": [job.model_dump()],
+        },
     )
-    return _format_run_response(run_id, result)
+    return _running_response(run_id, payload.candidate_id)
 
 
 @app.get("/api/runs/{run_id}")
 async def get_workflow_run(run_id: str) -> dict[str, Any]:
-    """Inspect the current checkpointed LangGraph state for a run."""
+    """Check a run: RUNNING, AWAITING_REVIEW, COMPLETED or FAILED."""
+    if _run_is_active(run_id):
+        return _running_response(run_id)
+
     config = {"configurable": {"thread_id": run_id}}
     snapshot = await app.state.graph.aget_state(config)
+    failure = RUN_FAILURES.get(run_id)
     if not snapshot or not snapshot.values:
+        if failure:
+            return {
+                "run_id": run_id,
+                "candidate_id": None,
+                "workflow_status": "FAILED",
+                "applications": [],
+                "errors": [failure],
+            }
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found.")
 
     response = _format_run_response(run_id, snapshot.values)
-    if snapshot.next:
-        response["workflow_status"] = "AWAITING_REVIEW"
+    response["workflow_status"] = "AWAITING_REVIEW" if snapshot.next else "COMPLETED"
+    if failure:
+        response["workflow_status"] = "FAILED"
+        response["errors"] = [*response["errors"], failure]
     return response
 
 
@@ -165,11 +242,16 @@ async def get_workflow_run(run_id: str) -> dict[str, Any]:
 async def submit_human_review(
     run_id: str, payload: ReviewRunRequest
 ) -> dict[str, Any]:
-    """Resume a paused run: re-tailor NEEDS_REVISION drafts or submit APPROVED ones."""
+    """Apply your decisions in the background (revisions can take a while)."""
+    if _run_is_active(run_id):
+        raise HTTPException(status_code=409, detail="This run is still working. Try again shortly.")
+
     config = {"configurable": {"thread_id": run_id}}
     snapshot = await app.state.graph.aget_state(config)
     if not snapshot or not snapshot.values:
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found.")
+    if not snapshot.next:
+        raise HTTPException(status_code=409, detail="This run is already finished.")
 
     serialized_decisions = {
         app_id: {
@@ -178,12 +260,8 @@ async def submit_human_review(
         }
         for app_id, dec in payload.decisions.items()
     }
-
-    result = await app.state.graph.ainvoke(
-        Command(resume={"decisions": serialized_decisions}),
-        config=config,
-    )
-    return _format_run_response(run_id, result)
+    _launch_in_background(run_id, Command(resume={"decisions": serialized_decisions}))
+    return _running_response(run_id, snapshot.values.get("candidate_id"))
 
 
 @app.get("/api/applications/{application_id}/pdf")
