@@ -198,6 +198,23 @@ async def fetch_jobs_node(state: AgentState) -> dict[str, Any]:
     """LangGraph Step 1 node: load candidate from PostgreSQL, fetch feeds, deduplicate, and score."""
     profile = await resolve_candidate_profile(state)
 
+    # CHANGED: a job the user pasted skips the feeds and the match threshold
+    manual = state.get("manual_jobs")
+    if manual:
+        open_profile = profile.model_copy(
+            update={"min_match_score": 0.0, "excluded_keywords": []}
+        )
+        picked: list[JobPosting] = []
+        for raw in manual:
+            job = JobPosting.model_validate(raw)
+            picked.append(_score_job(job, open_profile) or job)
+        return {
+            "candidate_id": profile.candidate_id,
+            "candidate_profile": profile.model_dump(),
+            "matched_jobs": [j.model_dump() for j in picked],
+            "errors": [],
+        }
+
     db_seen: set[str] = set()
     try:
         db_seen = await get_seen_job_ids(profile.candidate_id)
